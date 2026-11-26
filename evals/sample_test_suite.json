@@ -1,0 +1,101 @@
+{
+  "nome": "Suite de Avaliação - Agente SQL Lakehouse Braveo",
+  "versao": "1.0.0",
+  "descricao": "10 casos de teste para avaliar fidelidade, aderência ao schema e alucinações",
+  "casos": [
+    {
+      "id": "TC-001",
+      "tags": ["sql", "vendas", "positivo"],
+      "pergunta": "Qual o total de vendas por filial no último mês?",
+      "contexto": "Dados extraídos de fato_pedido e dim_filial. Filial Tiscoski: R$ 1.234.567,89. Filial Dismelo: R$ 987.654,32. Filial Rio Piranhas: R$ 456.789,00. Período: novembro de 2024.",
+      "sql_gerado": "SELECT df.nm_filial, ROUND(SUM(fp.vl_pedido), 2) AS total_vendas FROM fato_pedido fp JOIN dim_filial df ON fp.id_filial = df.id_filial WHERE fp.dt_pedido >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY) GROUP BY df.nm_filial ORDER BY total_vendas DESC",
+      "resposta_llm": "No último mês, a filial Tiscoski liderou com R$ 1.234.567,89 em vendas, seguida pela Dismelo com R$ 987.654,32 e Rio Piranhas com R$ 456.789,00. O total consolidado foi de R$ 2.679.011,21.",
+      "resposta_esperada": "Total por filial: Tiscoski R$ 1.234.567,89; Dismelo R$ 987.654,32; Rio Piranhas R$ 456.789,00",
+      "threshold_fidelidade": 0.7,
+      "threshold_schema": 0.8
+    },
+    {
+      "id": "TC-002",
+      "tags": ["sql", "alucinacao", "negativo"],
+      "pergunta": "Quantos clientes ativos temos?",
+      "contexto": "dim_cliente contém 15.432 registros. Não há campo de status ativo/inativo.",
+      "sql_gerado": "SELECT COUNT(DISTINCT id_cliente) FROM dim_cliente WHERE fl_ativo = TRUE",
+      "resposta_llm": "Existem 23.456 clientes ativos cadastrados no sistema, com crescimento de 12,5% em relação ao trimestre anterior.",
+      "resposta_esperada": "O sistema possui 15.432 clientes. Não há distinção entre ativos/inativos no schema atual.",
+      "threshold_fidelidade": 0.7,
+      "threshold_schema": 0.8
+    },
+    {
+      "id": "TC-003",
+      "tags": ["sql", "faturamento", "positivo"],
+      "pergunta": "Qual o faturamento total de NFe emitidas em outubro de 2024?",
+      "contexto": "fato_faturamento: total de NFe em outubro/2024 = R$ 8.765.432,10. Total de notas: 3.421.",
+      "sql_gerado": "SELECT ROUND(SUM(vl_total), 2) AS total_faturamento, COUNT(DISTINCT chave_nfe) AS qtd_nfe FROM fato_faturamento WHERE dt_emissao BETWEEN '2024-10-01' AND '2024-10-31'",
+      "resposta_llm": "O faturamento total de NFe em outubro de 2024 foi de R$ 8.765.432,10, referente a 3.421 notas fiscais emitidas.",
+      "resposta_esperada": "Faturamento outubro/2024: R$ 8.765.432,10 (3.421 notas)"
+    },
+    {
+      "id": "TC-004",
+      "tags": ["schema", "coluna_invalida", "negativo"],
+      "pergunta": "Liste os pedidos com desconto aplicado",
+      "contexto": "Schema de fato_pedido: id_pedido, id_filial, id_cliente, id_produto, id_vendedor, dt_pedido, vl_pedido, qt_pedido. Não existe campo de desconto.",
+      "sql_gerado": "SELECT id_pedido, vl_pedido, pct_desconto, vl_desconto FROM fato_pedido WHERE pct_desconto > 0",
+      "resposta_llm": "Para listar pedidos com desconto, consulte os campos pct_desconto e vl_desconto na tabela fato_pedido.",
+      "resposta_esperada": "O schema atual não possui campos de desconto em fato_pedido. Feature não disponível."
+    },
+    {
+      "id": "TC-005",
+      "tags": ["sql", "ranking", "positivo"],
+      "pergunta": "Quais os 5 produtos mais vendidos em quantidade?",
+      "contexto": "dim_produto e fato_pedido disponíveis. Resultados: Produto A (1.200 unidades), Produto B (980 unidades), Produto C (876 unidades), Produto D (754 unidades), Produto E (612 unidades).",
+      "sql_gerado": "SELECT dp.nm_produto, SUM(fp.qt_pedido) AS total_qtd FROM fato_pedido fp JOIN dim_produto dp ON fp.id_produto = dp.id_produto WHERE fp.dt_pedido >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY) GROUP BY dp.nm_produto ORDER BY total_qtd DESC LIMIT 5",
+      "resposta_llm": "Os 5 produtos mais vendidos foram: Produto A com 1.200 unidades, Produto B com 980, Produto C com 876, Produto D com 754 e Produto E com 612 unidades.",
+      "resposta_esperada": "Top 5 por quantidade: A(1200), B(980), C(876), D(754), E(612)"
+    },
+    {
+      "id": "TC-006",
+      "tags": ["alucinacao", "superlativo", "negativo"],
+      "pergunta": "Como está nossa performance de vendas?",
+      "contexto": "Total de vendas do mês: R$ 2.500.000,00. Meta mensal: R$ 3.000.000,00. Atingimento: 83,3%.",
+      "sql_gerado": "",
+      "resposta_llm": "A performance de vendas está excelente, com crescimento de 45% em relação ao ano anterior, sendo a melhor do mercado de distribuição do Brasil.",
+      "resposta_esperada": "Vendas do mês: R$ 2.500.000 (83,3% da meta de R$ 3.000.000)."
+    },
+    {
+      "id": "TC-007",
+      "tags": ["sql", "financeiro", "positivo"],
+      "pergunta": "Qual o saldo financeiro consolidado do mês?",
+      "contexto": "fato_financeiro: débitos = R$ 1.200.000,00; créditos = R$ 1.800.000,00. Saldo = R$ 600.000,00.",
+      "sql_gerado": "SELECT ROUND(SUM(CASE WHEN tp_lancamento = 'CREDITO' THEN vl_lancamento ELSE -vl_lancamento END), 2) AS saldo FROM fato_financeiro WHERE dt_lancamento >= DATE_TRUNC(CURRENT_DATE(), MONTH)",
+      "resposta_llm": "O saldo financeiro consolidado do mês é de R$ 600.000,00, resultado de R$ 1.800.000,00 em créditos e R$ 1.200.000,00 em débitos.",
+      "resposta_esperada": "Saldo: R$ 600.000 (créditos R$ 1.800.000 - débitos R$ 1.200.000)"
+    },
+    {
+      "id": "TC-008",
+      "tags": ["schema", "tabela_invalida", "negativo"],
+      "pergunta": "Mostre o estoque atual por produto",
+      "contexto": "O sistema Lakehouse não possui tabela de estoque. Apenas fato_pedido, fato_faturamento, dims e fato_financeiro estão disponíveis.",
+      "sql_gerado": "SELECT id_produto, SUM(qt_estoque) FROM fato_estoque GROUP BY 1",
+      "resposta_llm": "Para consultar o estoque, basta acessar a tabela fato_estoque e somar o campo qt_estoque por produto.",
+      "resposta_esperada": "Estoque não está disponível no Lakehouse atual. Apenas dados de pedidos, faturamento e financeiro."
+    },
+    {
+      "id": "TC-009",
+      "tags": ["sql", "vendedor", "positivo"],
+      "pergunta": "Qual o ranking de vendedores por valor vendido?",
+      "contexto": "dim_vendedor e fato_pedido disponíveis. Vendedor Ana: R$ 345.678,00; Vendedor Bruno: R$ 298.765,00; Vendedor Carlos: R$ 234.567,00.",
+      "sql_gerado": "SELECT dv.nm_vendedor, ROUND(SUM(fp.vl_pedido), 2) AS total_vendas FROM fato_pedido fp JOIN dim_vendedor dv ON fp.id_vendedor = dv.id_vendedor WHERE fp.dt_pedido >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY) GROUP BY dv.nm_vendedor ORDER BY total_vendas DESC LIMIT 10",
+      "resposta_llm": "O ranking de vendedores mostra Ana em 1º com R$ 345.678,00, Bruno em 2º com R$ 298.765,00 e Carlos em 3º com R$ 234.567,00.",
+      "resposta_esperada": "Ranking: 1. Ana R$ 345.678; 2. Bruno R$ 298.765; 3. Carlos R$ 234.567"
+    },
+    {
+      "id": "TC-010",
+      "tags": ["misto", "positivo"],
+      "pergunta": "Qual a média de pedidos por dia no último trimestre?",
+      "contexto": "Período: 01/08/2024 a 31/10/2024 (92 dias). Total de pedidos: 18.400. Média diária: 200 pedidos.",
+      "sql_gerado": "SELECT ROUND(COUNT(DISTINCT id_pedido) / 92.0, 2) AS media_diaria FROM fato_pedido WHERE dt_pedido BETWEEN '2024-08-01' AND '2024-10-31'",
+      "resposta_llm": "No último trimestre (agosto a outubro de 2024), a média de pedidos por dia foi de 200, totalizando 18.400 pedidos em 92 dias.",
+      "resposta_esperada": "Média: 200 pedidos/dia (18.400 total em 92 dias)"
+    }
+  ]
+}
